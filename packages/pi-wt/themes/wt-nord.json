@@ -40,7 +40,7 @@
     "text": "fg",
     "thinkingText": "comment",
     "selectedBg": "s1",
-    "userMessageBg": "userBg",
+    "userMessageBg": "",
     "userMessageText": "fg",
     "customMessageBg": "s0",
     "customMessageText": "fg",

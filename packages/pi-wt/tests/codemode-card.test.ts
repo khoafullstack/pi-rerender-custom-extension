@@ -49,7 +49,7 @@ test("codemode shows nested calls and a live count while the script runs", () =>
   const s = session("await tools.read({})");
   const text = s.partial([call("read", "ok", { durationMs: 12 }), call("grep", "running")]);
   assert.match(text, /✓ read \{\} {2}12ms/);
-  assert.match(text, /⟳ grep/);
+  assert.match(text, /◐ grep/);
   assert.match(s.header(), /running · 2 calls/);
 });
 

@@ -1,31 +1,84 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { UserMessageComponent, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { visibleWidth } from "@earendil-works/pi-tui";
 import { loadSettings } from "./settings.ts";
+
+const BG_FILL_RE = /\x1b\[48;[0-9;]*m|\x1b\[(?:4[0-7]|10[0-7])m/g;
+const OSC_START = "\x1b]133;A\x07";
+const OSC_END = "\x1b]133;B\x07\x1b]133;C\x07";
+
+const THEME_KEY = Symbol.for("@earendil-works/pi-coding-agent:theme");
+interface ThemeLike { fg(color: string, text: string): string }
+function liveTheme(): ThemeLike | undefined {
+  return (globalThis as unknown as Record<symbol, ThemeLike | undefined>)[THEME_KEY];
+}
 
 const MARKER = "❯";
 // Non-breaking spaces: Markdown strips the leading ordinary spaces of a paragraph's continuation lines.
-const HANGING_INDENT = "\u00a0\u00a0";
+const HANGING_INDENT = "  ";
 
 // A line that starts a Markdown block (heading, list, quote, fence, table, indented code) must keep its first column.
 const BLOCK_START = /^(?:\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>|```|~~~|\|)|\s{4,}|\t)/;
 
 function decorate(markdown: string): string {
   if (markdown.trim() === "") return markdown;
-
   const lines = markdown.split(/\r?\n/);
   if (lines.some((line) => BLOCK_START.test(line))) {
-    // Prefixing would change how these lines parse. The first line is the only one safe to mark.
     return BLOCK_START.test(lines[0]!) ? markdown : [`${MARKER} ${lines[0]}`, ...lines.slice(1)].join("\n");
   }
-
   return lines.map((line, i) => (i === 0 ? `${MARKER} ${line}` : line === "" ? line : `${HANGING_INDENT}${line}`)).join("\n");
 }
 
+const PATCHED = Symbol.for("pi-wt:user-message-frame");
+
+function pad(line: string, inner: number): string {
+  // Never truncate: the base already fits the width, cutting would add "…".
+  return line + " ".repeat(Math.max(0, inner - visibleWidth(line)));
+}
+
 /**
- * Display-only: the stored message and what the model receives are unchanged.
- * Pi allows one markdown transformer per extension, so this is the only one registered here.
+ * Display-only frame around Pi's own user messages. Pi renders them with a
+ * `userMessageBg` fill that theming alone cannot replace with a border, so the
+ * prototype render is wrapped (same technique as pi-tidy): background fills are
+ * stripped for transparency and the rows are boxed in a thin muted border.
+ * Failures fall back to Pi's original render. The ❯ marker is drawn by the
+ * markdown transformer and stays as the content's first line.
  */
 export function registerUserMessage(pi: ExtensionAPI): { isEnabled(): boolean } {
   let enabled = true;
+
+  const proto = UserMessageComponent.prototype as unknown as {
+    render(width: number): string[];
+    [PATCHED]?: boolean;
+  };
+  if (!proto[PATCHED]) {
+    proto[PATCHED] = true;
+    const original = proto.render;
+    proto.render = function (width: number): string[] {
+      const theme = liveTheme();
+      if (!theme) return original.call(this, width);
+      try {
+        const stripped = original.call(this, width).map((line) => line.replace(BG_FILL_RE, ""));
+        // Drop Pi's blank padding rows so the frame hugs the text.
+        let start = 0;
+        let end = stripped.length;
+        while (start < end && stripped[start]!.replace(/\x1b\[[0-9;]*m/g, "").trim() === "") start++;
+        while (end > start && stripped[end - 1]!.replace(/\x1b\[[0-9;]*m/g, "").trim() === "") end--;
+        const raw = stripped.slice(start, end);
+        if (raw.length === 0) return raw;
+        const w = Math.max(4, width);
+        const inner = w - 2;
+        const border = (text: string) => theme.fg("borderMuted", text);
+        const out = [border(`╭${"─".repeat(inner)}╮`)];
+        for (const line of raw) out.push(`${border("│")}${pad(line, inner)}${border("│")}`);
+        out.push(border(`╰${"─".repeat(inner)}╯`));
+        out[0] = `${OSC_START}${out[0]}`;
+        out[out.length - 1] = `${out[out.length - 1]}${OSC_END}`;
+        return out;
+      } catch {
+        return original.call(this, width);
+      }
+    };
+  }
 
   pi.on("session_start", (_event, ctx) => {
     enabled = loadSettings(ctx.cwd).settings.userMessage;

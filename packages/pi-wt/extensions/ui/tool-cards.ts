@@ -242,7 +242,7 @@ function callMark(status: string): { text: string; tone: Tone } {
     case "cancelled":
       return { text: "⊘", tone: "muted" };
     default:
-      return { text: "⟳", tone: "warning" };
+      return { text: "◐", tone: "warning" };
   }
 }
 
@@ -542,7 +542,7 @@ class HeaderComponent implements Component {
     const { theme, state } = this;
     const final = state.final;
 
-    const icon = !final ? theme.fg("warning", "⟳") : final.error ? theme.fg("error", "✗") : theme.fg("success", "✓");
+    const icon = !final ? theme.fg("warning", "◐") : final.error ? theme.fg("error", "✗") : theme.fg("success", "✓");
     const label = labelFor(this.toolName);
     const head =
       `${this.pad}${icon} ${theme.fg("toolTitle", theme.bold(label.padEnd(LABEL_WIDTH)))} ` +
