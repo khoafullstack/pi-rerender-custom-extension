@@ -63,7 +63,9 @@ export function registerPromptEditor(pi: ExtensionAPI): { isEnabled(): boolean }
     if (ctx.mode !== "tui") return;
     ctx.ui.setEditorComponent((tui, theme, kb) => {
       requestRender = () => tui.requestRender();
-      const paint: Paint = (text) => theme.fg("accent", text);
+      // The factory theme is an EditorTheme ({ borderColor, selectList }), not a full
+      // Theme, so fg() is unavailable here. Accent is a fixed ANSI color instead.
+      const paint: Paint = (text) => `\x1b[36m${text}\x1b[39m`;
       return new WtEditor(tui, theme, kb, paint);
     });
     ctx.ui.setWidget(
