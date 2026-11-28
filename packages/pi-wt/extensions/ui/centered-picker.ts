@@ -77,6 +77,7 @@ function pickCentered(ctx: ExtensionContext, title: string, items: PickerItem[],
           out.push(`│ ${truncateToWidth(line, inner)}${" ".repeat(Math.max(0, inner - visibleWidth(line)))} │`);
         }
         out.push(`╰${"─".repeat(Math.max(0, width - 2))}╯`);
+        if (query) out.push(`/${query}`);
         out.push("↑↓ move · Enter select · Esc cancel");
         return out;
       },
