@@ -28,13 +28,54 @@ function pickerTheme(ctx: ExtensionContext): PickerTheme {
   };
 }
 
+// Built-in slash commands (Pi 1.7). pi.getCommands() only returns extension
+// commands, templates and skills, so built-ins are listed here and merged below.
+const BUILTIN_COMMANDS: PickerItem[] = [
+  { value: "/settings ", label: "/settings", description: "Open settings" },
+  { value: "/model ", label: "/model", description: "Select a model" },
+  { value: "/thinking ", label: "/thinking", description: "Set the thinking level" },
+  { value: "/scoped-models ", label: "/scoped-models", description: "Configure the models used by interactive cycling" },
+  { value: "/login ", label: "/login", description: "Add provider authentication" },
+  { value: "/logout ", label: "/logout", description: "Remove provider authentication" },
+  { value: "/new ", label: "/new", description: "Start a new session" },
+  { value: "/resume ", label: "/resume", description: "Resume another session" },
+  { value: "/name ", label: "/name", description: "Set the session display name" },
+  { value: "/session ", label: "/session", description: "Show current session information and statistics" },
+  { value: "/tree ", label: "/tree", description: "Navigate the session tree" },
+  { value: "/fork ", label: "/fork", description: "Create a new session from an earlier user message" },
+  { value: "/clone ", label: "/clone", description: "Duplicate the current session at its current position" },
+  { value: "/compact ", label: "/compact", description: "Compact the current context" },
+  { value: "/import ", label: "/import", description: "Import a JSONL session" },
+  { value: "/copy ", label: "/copy", description: "Copy the last assistant message" },
+  { value: "/export ", label: "/export", description: "Export the session as HTML or JSONL" },
+  { value: "/share ", label: "/share", description: "Upload the session and return a viewer link" },
+  { value: "/bug ", label: "/bug", description: "Prepare a private bug report for the Pi developers" },
+  { value: "/trust ", label: "/trust", description: "Save a project trust decision for future Pi processes" },
+  { value: "/mcp ", label: "/mcp", description: "Manage MCP servers" },
+  { value: "/reload ", label: "/reload", description: "Reload keybindings, extensions, skills, templates, themes, and context files" },
+  { value: "/hotkeys ", label: "/hotkeys", description: "Show active keyboard shortcuts" },
+  { value: "/changelog ", label: "/changelog", description: "Show changelog entries" },
+  { value: "/quit ", label: "/quit", description: "Quit Pi" },
+];
+
 async function commandItems(pi: ExtensionAPI): Promise<PickerItem[]> {
+  const seen = new Set<string>();
+  const out: PickerItem[] = [];
   try {
     const commands = pi.getCommands() as { name: string; description?: string }[];
-    return commands.map((c) => ({ value: `/${c.name} `, label: `/${c.name}`, description: c.description }));
-  } catch {
-    return [];
+    for (const c of commands) {
+      const label = c.name.startsWith("/") || c.name.startsWith("skill:") ? c.name : `/${c.name}`;
+      if (seen.has(label)) continue;
+      seen.add(label);
+      out.push({ value: `${label} `, label, description: c.description });
+    }
+  } catch { /* extension commands unavailable */ }
+  for (const builtin of BUILTIN_COMMANDS) {
+    if (seen.has(builtin.label)) continue;
+    seen.add(builtin.label);
+    out.push(builtin);
   }
+  return out;
 }
 
 async function fileItems(pi: ExtensionAPI, cwd: string, query: string): Promise<PickerItem[]> {
