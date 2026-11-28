@@ -90,7 +90,7 @@ export function registerUserMessage(pi: ExtensionAPI): { isEnabled(): boolean } 
         const contentWidth = Math.max(1, ...raw.map((line) => visibleWidth(line)));
         const w = Math.min(Math.max(4, width), contentWidth + 2);
         const inner = w - 2;
-        const border = (text: string) => theme.fg("borderMuted", text);
+        const border = (text: string) => theme.fg("accent", text);
         const out = [border(`╭${"─".repeat(inner)}╮`)];
         for (const line of raw) out.push(`${border("│")}${fit(line, inner)}${border("│")}`);
         out.push(border(`╰${"─".repeat(inner)}╯`));
