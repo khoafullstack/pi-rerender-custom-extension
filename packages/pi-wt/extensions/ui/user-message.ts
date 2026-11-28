@@ -85,7 +85,10 @@ export function registerUserMessage(pi: ExtensionAPI): { isEnabled(): boolean } 
         while (end > start && stripped[end - 1]!.replace(SGR_RE, "").trim() === "") end--;
         const raw = stripped.slice(start, end);
         if (raw.length === 0) return raw;
-        const w = Math.max(4, width);
+        // Hug the content: the frame is only as wide as the longest row.
+        // A full-width box exposes width mismatches as a skewed right border.
+        const contentWidth = Math.max(1, ...raw.map((line) => visibleWidth(line)));
+        const w = Math.min(Math.max(4, width), contentWidth + 2);
         const inner = w - 2;
         const border = (text: string) => theme.fg("borderMuted", text);
         const out = [border(`╭${"─".repeat(inner)}╮`)];
