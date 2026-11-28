@@ -39,6 +39,9 @@ export function registerWelcome(pi: ExtensionAPI): { isEnabled(): boolean } {
 
   function install(ctx: ExtensionContext): void {
     if (ctx.mode !== "tui") return;
+    // Snapshot the name once: getSessionName() can be empty during early startup
+    // (the blank flash) and change after renames (handled by session_info_changed).
+    const name = pi.getSessionName();
 
     ctx.ui.setHeader((tui, theme) => {
       requestRender = () => tui.requestRender();
@@ -61,7 +64,6 @@ export function registerWelcome(pi: ExtensionAPI): { isEnabled(): boolean } {
           const logo = w >= LOGO_WIDTH + 2 ? LOGO.map(blue) : [theme.bold(blue("ANH KHOA"))];
           const banner = [...logo, theme.bold(white(TAGLINE)), white(`Pi Coding Agent v${VERSION}`)];
 
-          const name = pi.getSessionName();
           const info = [theme.fg("muted", shortenHome(meta.cwd))];
           if (name) info.push(theme.fg("muted", `"${name}"`));
           info.push(dim(`session ${meta.tag}`));
