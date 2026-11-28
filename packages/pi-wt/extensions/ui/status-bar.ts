@@ -10,12 +10,13 @@ interface SessionStats {
 }
 
 // Thinking level colors run cold to warm: off/minimal/low/medium/high/xhigh/max.
-function thinkingTone(level: string | undefined): { color: "dim" | "cyan" | "success" | "warning" | "syntaxString" | "error"; bold: boolean } {
+// Only core tokens are used: custom themes may not define syntax_* tokens.
+function thinkingTone(level: string | undefined): { color: string; bold: boolean } {
   switch (level) {
-    case "minimal": return { color: "cyan", bold: false };
+    case "minimal": return { color: "accent", bold: false };
     case "low": return { color: "success", bold: false };
     case "medium": return { color: "warning", bold: false };
-    case "high": return { color: "syntaxString", bold: false };
+    case "high": return { color: "mdCode", bold: false };
     case "xhigh": return { color: "error", bold: false };
     case "max": return { color: "error", bold: true };
     default: return { color: "dim", bold: false };
@@ -78,7 +79,13 @@ export function registerStatusBar(pi: ExtensionAPI): { isEnabled(): boolean } {
           const modelName = model?.name ?? model?.id ?? "no-model";
           const level = pi.getThinkingLevel();
           const tone = thinkingTone(level);
-          const thinkText = tone.bold ? theme.bold(theme.fg(tone.color, `think:${level}`)) : theme.fg(tone.color, `think:${level}`);
+          let thinkText: string;
+          try {
+            const colored = theme.fg(tone.color, `think:${level}`);
+            thinkText = tone.bold ? theme.bold(colored) : colored;
+          } catch {
+            thinkText = theme.fg("dim", `think:${level}`);
+          }
           segments.push(
             `${theme.fg("accent", "◆")} ${theme.fg("accent", modelName)}${theme.fg("dim", " · ")}${thinkText}`,
           );
