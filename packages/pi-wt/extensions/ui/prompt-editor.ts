@@ -34,16 +34,18 @@ class WtEditor extends CustomEditor {
 
     const inner = width - 2;
     const title = `\x1b[1m${this.paint(LABEL)}\x1b[22m`;
-    const top = this.paint("╭─") + title + this.paint("─".repeat(Math.max(0, inner - visibleWidth(LABEL)))) + this.paint("╮");
+    const ruleLen = Math.max(0, inner - 1 - visibleWidth(LABEL));
+    const top = this.paint("╭─") + title + this.paint("─".repeat(ruleLen) + "╮");
     const bottom = this.paint(`╰${"─".repeat(Math.max(0, inner))}╯`);
     // Drop the base bottom rule; the box draws its own. Any other trailing rule is content.
     const content = lines.slice(1);
     if (content.length > 0 && isPlainBorder(content[content.length - 1]!)) content.pop();
-    const boxed = [truncateToWidth(top, width, "")];
+    const boxed = [truncateToWidth(top, width)];
     for (const line of content) {
-      boxed.push(truncateToWidth(`${this.paint("│")}${truncateToWidth(line, inner)}${" ".repeat(Math.max(0, inner - visibleWidth(line)))}${this.paint("│")}`, width, ""));
+      const body = truncateToWidth(line, inner);
+      boxed.push(`${this.paint("│")}${body}${" ".repeat(Math.max(0, inner - visibleWidth(body)))}${this.paint("│")}`);
     }
-    boxed.push(truncateToWidth(bottom, width, ""));
+    boxed.push(bottom);
     return boxed;
   }
 }
