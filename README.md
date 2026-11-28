@@ -9,6 +9,7 @@ This repository is a pnpm workspace containing `pi-wt`, one package combining th
 | Package | Description |
 | --- | --- |
 | [`pi-wt`](./packages/pi-wt/README.md) | Terminal UI, compact tool cards/diffs, plan and question tools, four dark themes and context-aware BTW side conversations. |
+| [`pi-wt-web-tools`](./packages/pi-wt-web-tools/README.md) | Web search and fetch via Exa and You.com (`web-search`, `web-fetch`). |
 
 ## Install
 
