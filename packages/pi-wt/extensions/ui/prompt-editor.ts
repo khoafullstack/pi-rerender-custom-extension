@@ -28,15 +28,19 @@ class WtEditor extends CustomEditor {
 
   render(width: number): string[] {
     const lines = super.render(width);
-    // Only a plain rule is replaced. Borders that carry scroll indicators stay untouched.
+    // Base shape is [top rule, ...content, bottom rule]. Only plain rules are replaced.
+    // Borders that carry scroll indicators stay untouched.
     if (lines.length === 0 || !isPlainBorder(lines[0]!) || width < LABEL.length + 6) return lines;
 
     const inner = width - 2;
     const title = `\x1b[1m${this.paint(LABEL)}\x1b[22m`;
     const top = this.paint("╭─") + title + this.paint("─".repeat(Math.max(0, inner - visibleWidth(LABEL)))) + this.paint("╮");
     const bottom = this.paint(`╰${"─".repeat(Math.max(0, inner))}╯`);
+    // Drop the base bottom rule; the box draws its own. Any other trailing rule is content.
+    const content = lines.slice(1);
+    if (content.length > 0 && isPlainBorder(content[content.length - 1]!)) content.pop();
     const boxed = [truncateToWidth(top, width, "")];
-    for (const line of lines.slice(1)) {
+    for (const line of content) {
       boxed.push(truncateToWidth(`${this.paint("│")}${truncateToWidth(line, inner)}${" ".repeat(Math.max(0, inner - visibleWidth(line)))}${this.paint("│")}`, width, ""));
     }
     boxed.push(truncateToWidth(bottom, width, ""));
