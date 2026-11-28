@@ -27,12 +27,13 @@ class WtEditor extends CustomEditor {
   }
 
   render(width: number): string[] {
-    const lines = super.render(width);
+    const inner = width - 2;
+    // Render the base at the inner width: its lines already fit between the box walls,
+    // so wrapping adds no truncation ellipsis of its own.
+    const lines = super.render(inner);
     // Base shape is [top rule, ...content, bottom rule]. Only plain rules are replaced.
     // Borders that carry scroll indicators stay untouched.
-    if (lines.length === 0 || !isPlainBorder(lines[0]!) || width < LABEL.length + 6) return lines;
-
-    const inner = width - 2;
+    if (lines.length === 0 || !isPlainBorder(lines[0]!) || width < LABEL.length + 6) return super.render(width);
     const title = `\x1b[1m${this.paint(LABEL)}\x1b[22m`;
     const ruleLen = Math.max(0, inner - 1 - visibleWidth(LABEL));
     const top = this.paint("╭─") + title + this.paint("─".repeat(ruleLen) + "╮");
