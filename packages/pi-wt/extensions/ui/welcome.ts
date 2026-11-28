@@ -8,14 +8,16 @@ import { loadSettings } from "./settings.ts";
 const MAX_WIDTH = 100;
 const TAGLINE = "Work Together";
 
-// Block letters spelling EZTEK; every row of a glyph has the same width so rows can be joined directly.
+// Block letters spelling ANH KHOA; every row of a glyph has the same width so rows can be joined directly.
 const GLYPHS: Record<string, string[]> = {
-  E: ["███████╗", "██╔════╝", "█████╗  ", "██╔══╝  ", "███████╗", "╚══════╝"],
-  Z: ["███████╗", "╚══███╔╝", "  ███╔╝ ", " ███╔╝  ", "███████╗", "╚══════╝"],
-  T: ["████████╗", "╚══██╔══╝", "   ██║   ", "   ██║   ", "   ██║   ", "   ╚═╝   "],
+  A: [" █████╗ ", "██╔══██╗", "███████║", "██╔══██║", "██║  ██║", "╚═╝  ╚═╝"],
+  N: ["███╗   ██╗", "████╗  ██║", "██╔██╗ ██║", "██║╚██╗██║", "██║ ╚████║", "╚═╝  ╚═══╝"],
+  H: ["██╗  ██╗", "██║  ██║", "███████║", "██╔══██║", "██║  ██║", "╚═╝  ╚═╝"],
   K: ["██╗  ██╗", "██║ ██╔╝", "█████╔╝ ", "██╔═██╗ ", "██║  ██╗", "╚═╝  ╚═╝"],
+  O: [" ██████╗ ", "██╔═══██╗", "██║   ██║", "██║   ██║", "╚██████╔╝", " ╚═════╝ "],
+  " ": ["  ", "  ", "  ", "  ", "  ", "  "],
 };
-const LOGO = Array.from({ length: 6 }, (_, row) => [..."EZTEK"].map((letter) => GLYPHS[letter][row]).join(""));
+const LOGO = Array.from({ length: 6 }, (_, row) => [..."ANH KHOA"].map((letter) => GLYPHS[letter][row]).join(""));
 const LOGO_WIDTH = Math.max(...LOGO.map(visibleWidth));
 
 interface SessionMeta {
@@ -56,7 +58,7 @@ export function registerWelcome(pi: ExtensionAPI): { isEnabled(): boolean } {
           const white = (t: string) => theme.fg("text", t);
 
           // Narrow terminals cannot fit the block letters, so they get the plain name instead.
-          const logo = w >= LOGO_WIDTH + 2 ? LOGO.map(blue) : [theme.bold(blue("EZtek"))];
+          const logo = w >= LOGO_WIDTH + 2 ? LOGO.map(blue) : [theme.bold(blue("ANH KHOA"))];
           const banner = [...logo, theme.bold(white(TAGLINE)), white(`Pi Coding Agent v${VERSION}`)];
 
           const name = pi.getSessionName();

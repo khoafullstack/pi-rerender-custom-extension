@@ -525,13 +525,15 @@ class HeaderComponent implements Component {
   private readonly state: CardState;
   private readonly theme: Theme;
   private readonly pad: string;
+  private readonly expanded: boolean;
 
-  constructor(toolName: string, args: any, state: CardState, theme: Theme, pad: string) {
+  constructor(toolName: string, args: any, state: CardState, theme: Theme, pad: string, expanded: boolean) {
     this.toolName = toolName;
     this.args = args;
     this.state = state;
     this.theme = theme;
     this.pad = pad;
+    this.expanded = expanded;
   }
 
   invalidate(): void {}
@@ -542,7 +544,7 @@ class HeaderComponent implements Component {
 
     const icon = !final ? theme.fg("warning", "⟳") : final.error ? theme.fg("error", "✗") : theme.fg("success", "✓");
     const label = labelFor(this.toolName);
-    const left =
+    const head =
       `${this.pad}${icon} ${theme.fg("toolTitle", theme.bold(label.padEnd(LABEL_WIDTH)))} ` +
       theme.fg("accent", clean(target(this.toolName, this.args)));
 
@@ -554,6 +556,26 @@ class HeaderComponent implements Component {
       right = theme.fg(final.error ? "error" : "dim", parts.join(" · "));
     }
 
+    // Expanded: full target wraps over multiple lines, detail stays on the last line.
+    // Continuation lines align under the target text.
+    if (this.expanded) {
+      const prefix = `${this.pad}${" ".repeat(visibleWidth(icon))} ${" ".repeat(visibleWidth(label.padEnd(LABEL_WIDTH)))}  `;
+      const room = Math.max(10, width - visibleWidth(prefix));
+      const wrapped = wrapTextWithAnsi(theme.fg("accent", clean(target(this.toolName, this.args))), room);
+      const first = `${this.pad}${icon} ${theme.fg("toolTitle", theme.bold(label.padEnd(LABEL_WIDTH)))}  `;
+      const lines = wrapped.map((part, i) => truncateToWidth((i === 0 ? first : prefix) + part, width));
+      const tail = lines.pop() ?? "";
+      const rightWidth = visibleWidth(right);
+      if (rightWidth + 2 < width && visibleWidth(tail) + rightWidth + 2 <= width) {
+        const gap = " ".repeat(Math.max(2, width - visibleWidth(tail) - rightWidth));
+        lines.push(truncateToWidth(`${tail}${gap}${right}`, width));
+      } else {
+        lines.push(tail, truncateToWidth(`${prefix}${right}`, width));
+      }
+      return lines;
+    }
+
+    const left = head;
     const rightWidth = visibleWidth(right);
     if (rightWidth + 2 >= width) return [truncateToWidth(left, width)];
 
@@ -586,7 +608,7 @@ export function registerToolCards(pi: ExtensionAPI): {
 
       renderCall(args, theme, context) {
         const state = (context.state ??= {}) as CardState;
-        return new HeaderComponent(toolName, args, state, theme, " ".repeat(context.outputPad ?? 1));
+        return new HeaderComponent(toolName, args, state, theme, " ".repeat(context.outputPad ?? 1), context.expanded);
       },
 
       renderResult(result, options, theme, context) {

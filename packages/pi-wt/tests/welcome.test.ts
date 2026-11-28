@@ -29,7 +29,8 @@ test("welcome header draws a blue block-letter logo with two white lines", async
   const lines: string[] = component.render(100);
   const text = lines.join("\n");
   assert.ok(lines.filter((line) => line.includes("<mdLink>")).length >= 6);
-  assert.match(text, /<mdLink>.*███████╗/);
+  assert.match(text, /<mdLink>.*███████║/);
+  assert.match(text, /<mdLink>.*███╗   ██╗/);
   assert.match(text, /<text>Work Together<\/>/);
   assert.match(text, new RegExp(`<text>Pi Coding Agent v${VERSION.replace(/\./g, "\\.")}</>`));
   assert.ok(lines.indexOf(lines.find((l) => l.includes("Work Together"))!) > lines.findIndex((l) => l.includes("╚═╝")));
@@ -40,7 +41,7 @@ test("welcome header draws a blue block-letter logo with two white lines", async
 test("welcome header falls back to the plain name on narrow terminals", async () => {
   const component = await header();
   const text = component.render(40).join("\n");
-  assert.match(text, /<mdLink>EZtek<\/>/);
+  assert.match(text, /<mdLink>ANH KHOA<\/>/);
   assert.doesNotMatch(text, /█/);
   assert.match(text, /Work Together/);
   component.dispose();

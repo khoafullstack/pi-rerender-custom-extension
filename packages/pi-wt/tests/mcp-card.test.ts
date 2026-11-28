@@ -94,3 +94,19 @@ test("reading a resource shows server, uri, output preview and stays within the 
   assert.match(await read.body(long), /Full output: C:\/tmp\/full\.txt/);
   assert.match(read.header(), /\(truncated\)/);
 });
+
+test("long tool targets truncate collapsed and wrap fully when expanded", () => {
+  const args = { command: "very-long-command ".repeat(20).trim() };
+  const state = {};
+  const ctx = (expanded: boolean) => ({
+    state, args, toolCallId: "1", isError: false, durationMs: 20, invalidate: () => {}, outputPad: 1, expanded,
+  });
+  const renderers = resolver("bash", () => undefined);
+  const collapsed = renderers.renderCall(args, theme, ctx(false)).render(60).join("\n");
+  assert.equal(collapsed.split("\n").length, 1);
+  assert.ok(visibleWidth(collapsed) <= 60);
+  const expanded = renderers.renderCall(args, theme, ctx(true)).render(60).join("\n");
+  assert.ok(expanded.split("\n").length > 1, "wraps over multiple lines");
+  assert.ok(expanded.split("\n").every((line: string) => visibleWidth(line) <= 60));
+  assert.match(expanded, /very-long-command very-long-command/);
+});

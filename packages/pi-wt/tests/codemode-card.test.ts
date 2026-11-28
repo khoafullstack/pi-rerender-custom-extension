@@ -22,7 +22,7 @@ function session(code: string) {
     state, args, toolCallId: "1", isError: false, durationMs: undefined, invalidate: () => {}, outputPad: 1, ...extra,
   });
   return {
-    header: (width = 80) => card.renderCall(args, theme, ctx()).render(width).join("\n"),
+    header: (width = 80, expanded = false) => card.renderCall(args, theme, ctx({ expanded })).render(width).join("\n"),
     partial: (calls: unknown[], width = 80) =>
       card.renderResult({ content: [], details: { calls } }, { isPartial: true, expanded: false }, theme, ctx())
         .render(width).join("\n"),
