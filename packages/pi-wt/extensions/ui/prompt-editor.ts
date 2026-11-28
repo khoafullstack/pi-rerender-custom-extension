@@ -31,10 +31,16 @@ class WtEditor extends CustomEditor {
     // Only a plain rule is replaced. Borders that carry scroll indicators stay untouched.
     if (lines.length === 0 || !isPlainBorder(lines[0]!) || width < LABEL.length + 6) return lines;
 
-    const label = `\x1b[1m${this.paint(LABEL)}\x1b[22m`;
-    const rule = this.paint("─".repeat(Math.max(0, width - 1 - visibleWidth(LABEL))));
-    lines[0] = truncateToWidth(`${this.paint("─")}${label}${rule}`, width, "");
-    return lines;
+    const inner = width - 2;
+    const title = `\x1b[1m${this.paint(LABEL)}\x1b[22m`;
+    const top = this.paint("╭─") + title + this.paint("─".repeat(Math.max(0, inner - visibleWidth(LABEL)))) + this.paint("╮");
+    const bottom = this.paint(`╰${"─".repeat(Math.max(0, inner))}╯`);
+    const boxed = [truncateToWidth(top, width, "")];
+    for (const line of lines.slice(1)) {
+      boxed.push(truncateToWidth(`${this.paint("│")}${truncateToWidth(line, inner)}${" ".repeat(Math.max(0, inner - visibleWidth(line)))}${this.paint("│")}`, width, ""));
+    }
+    boxed.push(truncateToWidth(bottom, width, ""));
+    return boxed;
   }
 }
 
