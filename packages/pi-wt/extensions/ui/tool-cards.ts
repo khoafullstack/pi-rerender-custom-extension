@@ -46,13 +46,15 @@ interface Summary {
 
 const BUILT_IN = new Set(["read", "bash", "powershell", "edit", "write", "grep", "find", "ls"]);
 // Tools from this package get the same card, so they look like the built-ins instead of Pi's boxed default.
-const CARD_TOOLS = new Set([...BUILT_IN, "wt-ui-todo", "wt-ui-ask", "codemode"]);
+const CARD_TOOLS = new Set([...BUILT_IN, "wt-ui-todo", "wt-ui-ask", "codemode", "web-search", "web-fetch"]);
 const MCP_RESOURCE_TOOLS = new Set(["list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource"]);
 const LABELS: Record<string, string> = {
   powershell: "pwsh",
   "wt-ui-todo": "plan",
   "wt-ui-ask": "ask",
   codemode: "code",
+  "web-search": "search",
+  "web-fetch": "fetch",
   list_mcp_resources: "res",
   list_mcp_resource_templates: "tmpl",
   read_mcp_resource: "res",
@@ -73,6 +75,7 @@ const EXPANDED_LINES = 30;
 const DIFF_PREVIEW_LINES = 12;
 const DIFF_EXPANDED_LINES = 80;
 const ERROR_LINES = 5;
+const WEB_PREVIEW_LINES = 3;
 const MCP_PREVIEW_LINES = 3;
 const MCP_PREVIEW_LINE_CHARS = 200;
 const CODEMODE_CALL_PREVIEW = 8;
@@ -173,6 +176,10 @@ function target(toolName: string, args: any): string {
       if (qs.length === 1) return firstLine(String(qs[0]?.prompt ?? "…"));
       return qs.map((q) => q?.label || q?.id || "?").join(", ") || "…";
     }
+    case "web-search":
+      return firstLine(String(args.query ?? "…"));
+    case "web-fetch":
+      return String(args.url ?? "…");
     case "codemode": {
       if (typeof args.code !== "string") return "…";
       // The `// @options:` line configures the run, so it says nothing about what the script does.
@@ -479,6 +486,32 @@ function summarize(
         return { text: `${label}: ${parts.join(", ")}`, tone: "toolOutput" };
       });
       return { detail: `${answers.length} answered`, body };
+    }
+    case "web-search": {
+      const details = result.details as { provider?: string; results?: { title: string; url: string; snippet: string }[] } | undefined;
+      const results = details?.results ?? [];
+      const where = details?.provider ? `via ${details.provider}` : "";
+      if (results.length === 0) return { detail: ["no results", where].filter(Boolean).join(" "), body: [] };
+      const shown = opts.expanded ? results : results.slice(0, WEB_PREVIEW_LINES);
+      const body = shown.flatMap<BodyLine>((r, i) => [
+        { text: `${i + 1}. ${r.title}`, tone: "toolOutput", wrap: true },
+        { text: `   ${r.url}`, tone: "dim" },
+        ...(opts.expanded && r.snippet ? [{ text: `   ${r.snippet}`, tone: "muted" as Tone, wrap: true }] : []),
+      ]);
+      if (!opts.expanded && results.length > WEB_PREVIEW_LINES) {
+        body.push({ text: `… ${results.length - WEB_PREVIEW_LINES} more results`, tone: "muted" });
+      }
+      return { detail: [`${results.length} results`, where].filter(Boolean).join(" "), body };
+    }
+    case "web-fetch": {
+      const details = result.details as { provider?: string; truncated?: boolean } | undefined;
+      const lines = countLines(text);
+      const where = details?.provider ? `via ${details.provider}` : "";
+      const suffix = details?.truncated ? " (truncated)" : "";
+      return {
+        detail: [`${plural(lines, "line")}${suffix}`, where].filter(Boolean).join(" "),
+        body: opts.expanded ? previewBody(text, EXPANDED_LINES, "head", "toolOutput").map((line) => ({ ...line, wrap: true })) : [],
+      };
     }
     case "list_mcp_resources":
     case "list_mcp_resource_templates":

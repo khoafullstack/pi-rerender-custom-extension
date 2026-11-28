@@ -110,3 +110,25 @@ test("long tool targets truncate collapsed and wrap fully when expanded", () => 
   assert.ok(expanded.split("\n").every((line: string) => visibleWidth(line) <= 60));
   assert.match(expanded, /very-long-command very-long-command/);
 });
+
+test('web tools get flat cards with result previews', async () => {
+  const search = card('web-search', { query: 'pi coding agent' });
+  assert.match(search.header(), /search\s+pi coding agent/);
+  const results = { content: [{ type: 'text', text: 'x' }], details: { provider: 'exa',
+    results: Array.from({ length: 5 }, (_, i) => ({ title: 'T' + i, url: 'https://e' + i + '.com', snippet: 'S' + i })) } };
+  const collapsed = await search.body(results);
+  assert.match(search.header(), /5 results via exa/);
+  assert.match(collapsed, /T0/);
+  assert.match(collapsed, /… 2 more results/);
+  assert.doesNotMatch(collapsed, /S0/);
+  const expanded = await search.body(results, { expanded: true });
+  assert.match(expanded, /S0/);
+  assert.doesNotMatch(expanded, /more results/);
+
+  const fetch = card('web-fetch', { url: 'https://example.com' });
+  assert.match(fetch.header(), /fetch\s+https:\/\/example\.com/);
+  const page = { content: [{ type: 'text', text: 'hello\nworld' }], details: { provider: 'raw' } };
+  assert.equal(await fetch.body(page), '');
+  assert.match(fetch.header(), /2 lines via raw/);
+  assert.match(await fetch.body(page, { expanded: true }), /hello/);
+});
