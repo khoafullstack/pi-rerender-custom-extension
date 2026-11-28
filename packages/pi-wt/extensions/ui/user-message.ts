@@ -28,11 +28,29 @@ function decorate(markdown: string): string {
   return lines.map((line, i) => (i === 0 ? `${MARKER} ${line}` : line === "" ? line : `${HANGING_INDENT}${line}`)).join("\n");
 }
 
+const OSC_RE = /\x1b\]133;[AB]\x07|\x1b\]133;C\x07/g;
+const SGR_RE = /\x1b\[[0-9;]*m/g;
+
 const PATCHED = Symbol.for("pi-wt:user-message-frame");
 
-function pad(line: string, inner: number): string {
-  // Never truncate: the base already fits the width, cutting would add "…".
-  return line + " ".repeat(Math.max(0, inner - visibleWidth(line)));
+function fit(line: string, inner: number): string {
+  // Cut to the inner width without an ellipsis, then pad. ANSI sequences are
+  // kept whole; the base already fits the full width, so only the 2 border
+  // cells are ever removed.
+  const token = /(\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\))|([^\x1b]+)/g;
+  let out = "";
+  let seen = 0;
+  for (const match of line.matchAll(token)) {
+    if (match[1]) { out += match[1]; continue; }
+    for (const char of match[2]!) {
+      if (seen >= inner) break;
+      out += char;
+      seen += 1;
+    }
+    if (seen >= inner) break;
+  }
+  // Wide characters count 2 cells; visibleWidth corrects the padding.
+  return out + " ".repeat(Math.max(0, inner - visibleWidth(out)));
 }
 
 /**
@@ -57,19 +75,21 @@ export function registerUserMessage(pi: ExtensionAPI): { isEnabled(): boolean } 
       const theme = liveTheme();
       if (!theme) return original.call(this, width);
       try {
-        const stripped = original.call(this, width).map((line) => line.replace(BG_FILL_RE, ""));
+        const stripped = original
+          .call(this, width)
+          .map((line) => line.replace(BG_FILL_RE, "").replace(OSC_RE, ""));
         // Drop Pi's blank padding rows so the frame hugs the text.
         let start = 0;
         let end = stripped.length;
-        while (start < end && stripped[start]!.replace(/\x1b\[[0-9;]*m/g, "").trim() === "") start++;
-        while (end > start && stripped[end - 1]!.replace(/\x1b\[[0-9;]*m/g, "").trim() === "") end--;
+        while (start < end && stripped[start]!.replace(SGR_RE, "").trim() === "") start++;
+        while (end > start && stripped[end - 1]!.replace(SGR_RE, "").trim() === "") end--;
         const raw = stripped.slice(start, end);
         if (raw.length === 0) return raw;
         const w = Math.max(4, width);
         const inner = w - 2;
         const border = (text: string) => theme.fg("borderMuted", text);
         const out = [border(`╭${"─".repeat(inner)}╮`)];
-        for (const line of raw) out.push(`${border("│")}${pad(line, inner)}${border("│")}`);
+        for (const line of raw) out.push(`${border("│")}${fit(line, inner)}${border("│")}`);
         out.push(border(`╰${"─".repeat(inner)}╯`));
         out[0] = `${OSC_START}${out[0]}`;
         out[out.length - 1] = `${out[out.length - 1]}${OSC_END}`;

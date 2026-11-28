@@ -94,6 +94,8 @@ export function registerPromptEditor(pi: ExtensionAPI): { isEnabled(): boolean }
   pi.on("session_start", (_event, ctx) => {
     enabled = loadSettings(ctx.cwd).settings.editor;
     if (enabled) install(ctx);
+    // Mẫu 4: circle cung xoay cho loading status của Pi.
+    try { ctx.ui.setWorkingIndicator({ frames: ["◐", "◓", "◑", "◒"] }); } catch { /* older hosts */ }
   });
 
   pi.on("session_shutdown", () => {
