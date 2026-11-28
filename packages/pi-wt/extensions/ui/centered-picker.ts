@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { SelectList, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { matchesKey, SelectList, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import type { CustomEditor } from "@earendil-works/pi-coding-agent";
 import { loadSettings } from "./settings.ts";
 
@@ -66,22 +66,21 @@ function pickCentered(ctx: ExtensionContext, title: string, items: PickerItem[])
     };
     return {
       render(width: number): string[] {
-        const w = Math.max(20, Math.min(width - 8, 90));
-        const inner = w - 4;
-        const out = [`╭─ ${title} ─${"─".repeat(Math.max(0, inner - title.length - 3))}╮`];
-        out.push(`│ ${truncateToWidth(query || "type to filter…", inner)} │`);
-        out.push(`├${"─".repeat(inner + 2)}┤`);
+        const inner = Math.max(10, width - 4);
+        // Top border: ╭─ <title> ─…╮ fills the full width exactly.
+        const head = `╭─ ${title} ─`;
+        const out = [head + "─".repeat(Math.max(0, width - visibleWidth(head) - 1)) + "╮"];
         for (const line of list.render(inner)) {
           out.push(`│ ${truncateToWidth(line, inner)}${" ".repeat(Math.max(0, inner - visibleWidth(line)))} │`);
         }
-        out.push(`╰${"─".repeat(inner + 2)}╯`);
+        out.push(`╰${"─".repeat(Math.max(0, width - 2))}╯`);
         out.push("↑↓ move · Enter select · Esc cancel");
         return out;
       },
       invalidate() { list.invalidate(); },
       handleInput(data: string): void {
-        if (data === "\x1b") return finish(undefined);
-        if (data === "\r") {
+        if (matchesKey(data, "escape")) return finish(undefined);
+        if (matchesKey(data, "enter")) {
           const current = (list as unknown as { filteredItems: { value: string }[]; selectedIndex: number });
           const picked = current.filteredItems[current.selectedIndex];
           if (picked) {
@@ -92,12 +91,12 @@ function pickCentered(ctx: ExtensionContext, title: string, items: PickerItem[])
         }
         if (data === "\x7f" || data === "\b") {
           query = query.slice(0, -1);
+        } else if (matchesKey(data, "up")) {
+          list.setSelectedIndex((list as unknown as { selectedIndex: number }).selectedIndex - 1);
+        } else if (matchesKey(data, "down")) {
+          list.setSelectedIndex((list as unknown as { selectedIndex: number }).selectedIndex + 1);
         } else if (data.length === 1 && data >= " " && data !== "\x7f") {
           query += data;
-        } else if (data === "\x1b[A") {
-          list.setSelectedIndex((list as unknown as { selectedIndex: number }).selectedIndex - 1);
-        } else if (data === "\x1b[B") {
-          list.setSelectedIndex((list as unknown as { selectedIndex: number }).selectedIndex + 1);
         } else {
           return;
         }
