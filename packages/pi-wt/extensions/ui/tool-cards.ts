@@ -46,14 +46,12 @@ interface Summary {
 
 const BUILT_IN = new Set(["read", "bash", "powershell", "edit", "write", "grep", "find", "ls"]);
 // Tools from this package get the same card, so they look like the built-ins instead of Pi's boxed default.
-const CARD_TOOLS = new Set([...BUILT_IN, "wt-ui-todo", "wt-ui-ask", "wt-advisor", "wt-plan-off", "codemode"]);
+const CARD_TOOLS = new Set([...BUILT_IN, "wt-ui-todo", "wt-ui-ask", "codemode"]);
 const MCP_RESOURCE_TOOLS = new Set(["list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource"]);
 const LABELS: Record<string, string> = {
   powershell: "pwsh",
   "wt-ui-todo": "plan",
   "wt-ui-ask": "ask",
-  "wt-advisor": "advice",
-  "wt-plan-off": "mode",
   codemode: "code",
   list_mcp_resources: "res",
   list_mcp_resource_templates: "tmpl",
@@ -75,7 +73,6 @@ const EXPANDED_LINES = 30;
 const DIFF_PREVIEW_LINES = 12;
 const DIFF_EXPANDED_LINES = 80;
 const ERROR_LINES = 5;
-const ADVICE_PREVIEW_LINES = 6;
 const MCP_PREVIEW_LINES = 3;
 const MCP_PREVIEW_LINE_CHARS = 200;
 const CODEMODE_CALL_PREVIEW = 8;
@@ -176,10 +173,6 @@ function target(toolName: string, args: any): string {
       if (qs.length === 1) return firstLine(String(qs[0]?.prompt ?? "…"));
       return qs.map((q) => q?.label || q?.id || "?").join(", ") || "…";
     }
-    case "wt-advisor":
-      return firstLine(String(args.question ?? "…"));
-    case "wt-plan-off":
-      return "plan mode off";
     case "codemode": {
       if (typeof args.code !== "string") return "…";
       // The `// @options:` line configures the run, so it says nothing about what the script does.
@@ -487,24 +480,6 @@ function summarize(
       });
       return { detail: `${answers.length} answered`, body };
     }
-    case "wt-advisor": {
-      const details = result.details as { model?: string; thinkingLevel?: string; shortened?: boolean } | undefined;
-      const detail = [
-        details?.model ?? "advisor",
-        details?.thinkingLevel ? `thinking ${details.thinkingLevel}` : "",
-        details?.shortened ? "shortened" : "",
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      // The advice is the point of the call, so a preview stays visible when collapsed.
-      const limit = opts.expanded ? EXPANDED_LINES : ADVICE_PREVIEW_LINES;
-      return {
-        detail,
-        body: previewBody(text, limit, "head", "toolOutput").map((line) => ({ ...line, wrap: true })),
-      };
-    }
-    case "wt-plan-off":
-      return { detail: "implementing", body: [] };
     case "list_mcp_resources":
     case "list_mcp_resource_templates":
       return summarizeMcpListing(toolName, result, text, opts.expanded);

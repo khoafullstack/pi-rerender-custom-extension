@@ -2,7 +2,7 @@ import { getMarkdownTheme, getSelectListTheme, type ExtensionContext, type Theme
 import { Container, Editor, Markdown, Text, matchesKey, truncateToWidth, visibleWidth,
   type Focusable, type OverlayHandle, type TUI } from "@earendil-works/pi-tui";
 import { BtwSession } from "./session.ts";
-import { threadText } from "./state.ts";
+import { answerText } from "./state.ts";
 
 // Must stay equal to the overlay's maxHeight, otherwise Pi clips the bottom border.
 const OVERLAY_HEIGHT_RATIO = 0.9;
@@ -60,11 +60,15 @@ export class BtwOverlayComponent extends Container implements Focusable {
     const inner = Math.max(1, width - 2);
     const height = Math.max(8, Math.floor(this.tui.terminal.rows * OVERLAY_HEIGHT_RATIO));
     const editorLines = this.editor.render(inner).slice(-Math.min(6, height - 4));
-    const history = threadText(this.thread.state);
+    const last = this.thread.state.exchanges.at(-1);
+    const history = last ? `You: ${last.question}\n\nBTW:\n${answerText(last.answer)}` : "";
     const question = this.thread.currentQuestion ? `\n\nYou: ${this.thread.currentQuestion}` : "";
     const streaming = this.thread.liveText ? `\n\nBTW (streaming):\n${this.thread.liveText}` : "";
     const thinking = this.thread.thinking ? `\n\nThinking:\n${this.thread.thinking}` : "";
-    const text = history + question + thinking + streaming || "Ask a side question. This thread stays outside the main context.";
+    // Only the latest exchange is shown; older answers stay in hidden session entries.
+    const text = (this.thread.currentQuestion || this.thread.liveText ? history.replace(/.*/, "") : history)
+      + question + thinking + streaming
+      || "Ask a side question. This thread stays outside the main context.";
     const lines = new Markdown(text, 0, 0, getMarkdownTheme()).render(inner);
     const available = Math.max(1, height - editorLines.length - 4);
     this.page = available;
@@ -75,7 +79,7 @@ export class BtwOverlayComponent extends Container implements Focusable {
     // Keep the overlay a constant height so it does not jump while a reply streams in.
     while (body.length < available) body.push("");
     const status = this.thread.error || this.thread.activity || (this.thread.busy ? `${this.thread.pending} question(s) pending…` : "Ready");
-    const header = ` BTW · ${this.thread.state.mode} · ${this.focused ? "focused" : "main editor"} `;
+    const header = ` BTW · ${this.focused ? "focused" : "main editor"} `;
     const border = (text: string) => this.theme.fg("border", text);
     const frame = (line: string) => {
       const clipped = truncateToWidth(line, inner, "");

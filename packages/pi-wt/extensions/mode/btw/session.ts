@@ -1,13 +1,10 @@
 import {
-  createAgentSession, createExtensionRuntime, convertToLlm, SessionManager, SettingsManager,
+  buildSessionContext, createAgentSession, createExtensionRuntime, convertToLlm, SessionManager, SettingsManager,
   type AgentSession, type AgentSessionEvent, type CreateAgentSessionOptions, type ExtensionAPI,
   type ExtensionContext, type ModelRuntime, type ResourceLoader,
 } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { loadConfig } from "../config.ts";
-import { resolveBtwModel } from "../models.ts";
-import { branchMessages } from "../transcript.ts";
-import { answerText, emptyThread, resetThread, restoreFromContext, type BtwMode, type ThreadState } from "./state.ts";
+import { answerText, emptyThread, restoreFromContext, type ThreadState } from "./state.ts";
 
 export const readonlyTools = ["read", "grep", "find", "ls"];
 export function btwResourceLoader(parentPrompt: string): ResourceLoader {
@@ -56,19 +53,16 @@ export class BtwSession {
   error = "";
   pending = 0;
   generation = 0;
-  private session?: AgentSession;
   private unsubscribe?: () => void;
   private queue: Promise<unknown> = Promise.resolve();
   private listeners = new Set<() => void>();
   private lifetime = new AbortController();
   private pi: ExtensionAPI;
   private createSession: CreateSession;
-  private readConfig: typeof loadConfig;
 
-  constructor(pi: ExtensionAPI, createSession: CreateSession = createAgentSession, readConfig = loadConfig) {
+  constructor(pi: ExtensionAPI, createSession: CreateSession = createAgentSession) {
     this.pi = pi;
     this.createSession = createSession;
-    this.readConfig = readConfig;
   }
   get busy(): boolean { return this.pending > 0; }
   get signal(): AbortSignal { return this.lifetime.signal; }
@@ -87,72 +81,67 @@ export class BtwSession {
     this.pending = 0;
     this.queue = Promise.resolve();
     this.unsubscribe?.(); this.unsubscribe = undefined;
-    const session = this.session; this.session = undefined;
     this.clearLive(); this.changed();
-    if (session) { try { await session.abort(); } finally { session.dispose(); } }
   }
   async restore(ctx: ExtensionContext): Promise<void> {
     this.state = restoreFromContext(ctx);
     this.error = "";
     await this.dispose();
   }
-  async reset(mode: BtwMode = this.state.mode): Promise<void> {
-    // Append immediately on the current branch; stale completions cannot follow this reset.
-    this.state = resetThread(this.pi, mode);
-    this.error = "";
-    await this.dispose();
-  }
   async abort(): Promise<void> {
-    // Cancel queued prompts too. Keep the completed thread and reopen a clean child next time.
+    // Cancel queued prompts too. History stays visible; the next question starts fresh.
     await this.dispose();
   }
 
-  private async ensureSession(ctx: ExtensionContext, generation: number): Promise<AgentSession> {
-    const config = await this.readConfig(ctx);
-    if (generation !== this.generation) throw new Error("wt-btw: thread changed");
-    const model = resolveBtwModel(ctx, config.btw.model);
-    const thinkingLevel = config.btw.thinkingLevel ?? ctx.thinkingLevel ?? this.pi.getThinkingLevel();
-    if (this.session) {
-      const session = this.session;
-      if (session.model?.provider !== model.provider || session.model?.id !== model.id) {
-        await session.setModel(model, { persist: false });
-      }
-      if (generation !== this.generation) throw new Error("wt-btw: thread changed");
-      session.setThinkingLevel(thinkingLevel, { persist: false });
-      return session;
-    }
+  /** Each question gets a fresh child seeded from the current main context; nothing is reused. */
+  private async askOnce(ctx: ExtensionContext, question: string, generation: number): Promise<string> {
     const manager = SessionManager.inMemory(ctx.cwd);
-    if (this.state.mode === "context") {
-      // Child owns its prompt and declarations. Never inherit the parent's system/tool loadout.
-      for (const message of convertToLlm(branchMessages(ctx.sessionManager))) {
-        if (message.role !== "system") manager.appendMessage(message);
-      }
+    // Child owns its prompt and declarations. Never inherit the parent's system/tool loadout.
+    for (const message of convertToLlm(buildSessionContext(ctx.sessionManager.getBranch(), ctx.sessionManager.getLeafId()).messages)) {
+      if (message.role !== "system") manager.appendMessage(message);
     }
-    if (manager.getEntries().length || this.state.exchanges.length) {
-      manager.appendMessage({ role: "user", content: "Background ends here. The following is the independent BTW thread.", timestamp: Date.now() });
-      manager.appendMessage({ role: "assistant", content: [{ type: "text", text: "Understood. I will answer only the BTW side questions." }],
-        api: model.api, provider: model.provider, model: model.id, stopReason: "stop", timestamp: Date.now(),
-        usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
-          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } });
-    }
-    for (const turn of this.state.exchanges) {
-      manager.appendMessage({ role: "user", content: turn.question, timestamp: turn.answer.timestamp });
-      manager.appendMessage(turn.answer);
-    }
+    manager.appendMessage({ role: "user", content: "Background ends here. The following is the independent BTW thread.", timestamp: Date.now() });
+    const model = ctx.model;
+    if (!model) throw new Error("wt-btw: no main model");
+    manager.appendMessage({ role: "assistant", content: [{ type: "text", text: "Understood. I will answer only the BTW side question." }],
+      api: model.api, provider: model.provider, model: model.id, stopReason: "stop", timestamp: Date.now(),
+      usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } });
     const { session } = await this.createSession({
       cwd: ctx.cwd, sessionManager: manager, model, modelRuntime: parentModelRuntime(ctx),
-      thinkingLevel,
+      thinkingLevel: ctx.thinkingLevel ?? this.pi.getThinkingLevel(),
       tools: [...readonlyTools],
       resourceLoader: btwResourceLoader(ctx.getSystemPrompt()),
       settingsManager: SettingsManager.inMemory({ cacheWarming: "off", retry: { enabled: false } }),
     });
     if (generation !== this.generation) {
       try { await session.abort(); } finally { session.dispose(); }
-      throw new Error("wt-btw: thread changed");
+      throw new Error("wt-btw: prompt cancelled");
     }
-    this.session = session;
-    this.unsubscribe = session.subscribe(event => { if (generation === this.generation) this.onEvent(event); });
-    return session;
+    try {
+      this.unsubscribe = session.subscribe(event => { if (generation === this.generation) this.onEvent(event); });
+      const start = session.messages.length;
+      await session.prompt(question, { source: "extension", expandPromptTemplates: false });
+      if (generation !== this.generation) throw new Error("wt-btw: prompt cancelled");
+      const answer = session.messages.slice(start).filter((message): message is AssistantMessage => message.role === "assistant").at(-1);
+      if (!answer || answer.stopReason === "error" || answer.stopReason === "aborted") {
+        throw new Error(answer?.errorMessage || "wt-btw: no answer returned");
+      }
+      const text = answerText(answer);
+      if (!text.trim()) throw new Error("wt-btw: model returned no text");
+      // Persist a standalone answer, without tool calls/signatures tied to the transient child.
+      const saved: AssistantMessage = { ...answer, content: [{ type: "text", text }], stopReason: "stop" };
+      this.pi.appendEntry("wt-btw-thread-entry", { question, answer: saved });
+      this.state.exchanges.push({ question, answer: saved });
+      if (ctx.mode !== "tui") {
+        this.pi.sendMessage({ customType: "wt-btw-note", content: `You: ${question}\n\nBTW: ${text}`, display: true },
+          ctx.isIdle() ? undefined : { deliverAs: "followUp" });
+      }
+      return text;
+    } finally {
+      this.unsubscribe?.(); this.unsubscribe = undefined;
+      try { await session.abort(); } finally { session.dispose(); }
+    }
   }
 
   private onEvent(event: AgentSessionEvent): void {
@@ -165,7 +154,7 @@ export class BtwSession {
     this.changed();
   }
 
-  prompt(question: string, ctx: ExtensionContext, save = false): Promise<string> {
+  prompt(question: string, ctx: ExtensionContext): Promise<string> {
     if (!question.trim()) return Promise.reject(new Error("wt-btw: question must not be empty"));
     const generation = this.generation;
     this.pending++;
@@ -175,34 +164,10 @@ export class BtwSession {
       if (generation !== this.generation) throw new Error("wt-btw: prompt cancelled");
       this.clearLive(); this.currentQuestion = question; this.changed();
       try {
-        const session = await this.ensureSession(ctx, generation);
-        if (generation !== this.generation) throw new Error("wt-btw: prompt cancelled");
-        const start = session.messages.length;
-        await session.prompt(question, { source: "extension", expandPromptTemplates: false });
-        if (generation !== this.generation) throw new Error("wt-btw: prompt cancelled");
-        const answer = session.messages.slice(start).filter((message): message is AssistantMessage => message.role === "assistant").at(-1);
-        if (!answer || answer.stopReason === "error" || answer.stopReason === "aborted") {
-          throw new Error(answer?.errorMessage || "wt-btw: no answer returned");
-        }
-        const text = answerText(answer);
-        if (!text.trim()) throw new Error("wt-btw: model returned no text");
-        // Persist a standalone answer, without tool calls/signatures tied to the transient child.
-        const saved: AssistantMessage = { ...answer, content: [{ type: "text", text }], stopReason: "stop" };
-        const turn = { question, answer: saved };
-        this.pi.appendEntry("wt-btw-thread-entry", turn);
-        this.state.exchanges.push(turn);
-        if (save || ctx.mode !== "tui") {
-          this.pi.sendMessage({ customType: "wt-btw-note", content: `You: ${question}\n\nBTW: ${text}`, display: true },
-            ctx.isIdle() ? undefined : { deliverAs: "followUp" });
-        }
-        return text;
+        return await this.askOnce(ctx, question, generation);
       } catch (error) {
         if (generation === this.generation) {
           this.error = error instanceof Error ? error.message : String(error);
-          // Failed/aborted turns must not contaminate subsequent questions.
-          this.unsubscribe?.(); this.unsubscribe = undefined;
-          const session = this.session; this.session = undefined;
-          if (session) { try { await session.abort(); } finally { session.dispose(); } }
         }
         throw error;
       } finally {

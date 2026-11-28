@@ -1,10 +1,9 @@
 import type { ExtensionAPI, ExtensionContext, SessionEntry } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 
-export type BtwMode = "context";
 export interface Exchange { question: string; answer: AssistantMessage }
-export interface ThreadState { mode: BtwMode; exchanges: Exchange[] }
-export function emptyThread(mode: BtwMode = "context"): ThreadState { return { mode, exchanges: [] }; }
+export interface ThreadState { exchanges: Exchange[] }
+export function emptyThread(): ThreadState { return { exchanges: [] }; }
 
 function exchange(value: unknown): value is Exchange {
   if (!value || typeof value !== "object") return false;
@@ -18,15 +17,12 @@ function exchange(value: unknown): value is Exchange {
         || block.type === "thinking" && typeof block.thinking === "string"));
 }
 
-/** Only the selected branch contributes state. A reset shadows all preceding turns. */
+/** Only completed exchanges are kept, so a restored overlay shows prior answers. */
 export function restoreThread(entries: SessionEntry[]): ThreadState {
-  let state = emptyThread();
+  const state = emptyThread();
   for (const entry of entries) {
     if (entry.type !== "custom") continue;
-    if (entry.customType === "wt-btw-thread-reset") {
-      const mode = (entry.data as { mode?: unknown } | undefined)?.mode;
-      if (mode === "context" || mode === "contextless") state = emptyThread();
-    } else if (entry.customType === "wt-btw-thread-entry" && exchange(entry.data)) {
+    if (entry.customType === "wt-btw-thread-entry" && exchange(entry.data)) {
       state.exchanges.push(entry.data);
     }
   }
@@ -38,9 +34,5 @@ export function answerText(answer: AssistantMessage): string {
 }
 export function threadText(state: ThreadState): string {
   return state.exchanges.map(turn => `You: ${turn.question}\n\nBTW: ${answerText(turn.answer)}`).join("\n\n");
-}
-export function resetThread(pi: ExtensionAPI, mode: BtwMode): ThreadState {
-  pi.appendEntry("wt-btw-thread-reset", { mode });
-  return emptyThread(mode);
 }
 export function restoreFromContext(ctx: ExtensionContext): ThreadState { return restoreThread(ctx.sessionManager.getBranch()); }
