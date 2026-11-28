@@ -50,8 +50,11 @@ async function fileItems(pi: ExtensionAPI, cwd: string, query: string): Promise<
   }
 }
 
-/** Centered single-choice overlay. Resolves with the picked value or undefined on cancel. */
-function pickCentered(ctx: ExtensionContext, title: string, items: PickerItem[]): Promise<string | undefined> {
+/** Centered single-choice overlay. Resolves with the picked value or undefined on cancel.
+ * `onBackspaceEmpty` fires when the user hits backspace with an empty filter, so the
+ * caller can also remove the trigger character left in the editor. */
+function pickCentered(ctx: ExtensionContext, title: string, items: PickerItem[],
+  onBackspaceEmpty?: () => void): Promise<string | undefined> {
   return ctx.ui.custom<string | undefined>((tui, _theme, _keys, done) => {
     const list = new SelectList(
       items.map((item) => ({ value: item.label, description: item.description })),
@@ -90,6 +93,10 @@ function pickCentered(ctx: ExtensionContext, title: string, items: PickerItem[])
           return finish(undefined);
         }
         if (data === "\x7f" || data === "\b") {
+          if (query === "") {
+            onBackspaceEmpty?.();
+            return finish(undefined);
+          }
           query = query.slice(0, -1);
         } else if (matchesKey(data, "up")) {
           list.setSelectedIndex((list as unknown as { selectedIndex: number }).selectedIndex - 1);
@@ -161,7 +168,12 @@ export function installCenteredPicker(
           base?.();
           return;
         }
-        const picked = await pickCentered(ctx, token.trigger === "/" ? "Commands" : "Files", items);
+        const picked = await pickCentered(ctx, token.trigger === "/" ? "Commands" : "Files", items, () => {
+          // Backspace on an empty filter: also remove the trigger left in the editor.
+          const text = editor.getText();
+          if (token.trigger === "/") editor.setText(text.replace(/(?:^|\n)\/$/, (m) => m[0] === "\n" ? "\n" : ""));
+          else editor.setText(text.replace(/(?:^|\s)@$/, (m) => m[0] === " " ? " " : ""));
+        });
         if (picked !== undefined) replaceToken(editor, picked, token.trigger);
       } catch {
         base?.();
