@@ -4,7 +4,7 @@ import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { loadSettings } from "./settings.ts";
 
 const WIDGET_KEY = "wt-ui-editor-hint";
-const LABEL = " wt ❯ ";
+const LABEL = " Anh Khoa ❯ ";
 const HINT = "/ commands · @ files · ! bash · esc interrupt";
 
 // eslint-disable-next-line no-control-regex
