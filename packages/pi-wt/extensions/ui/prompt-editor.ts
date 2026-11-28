@@ -15,15 +15,19 @@ function isPlainBorder(line: string): boolean {
   return plain.length > 0 && /^─+$/.test(plain);
 }
 
-type Paint = (text: string) => string;
+type Theme = ConstructorParameters<typeof CustomEditor>[1];
 
 class WtEditor extends CustomEditor {
-  private paint: Paint;
+  private readonly theme: Theme;
 
   constructor(tui: ConstructorParameters<typeof CustomEditor>[0], theme: ConstructorParameters<typeof CustomEditor>[1], kb: ConstructorParameters<typeof CustomEditor>[2]) {
     super(tui, theme, kb);
-    const borderColor = (theme as { borderColor?: Paint }).borderColor;
-    this.paint = typeof borderColor === "function" ? borderColor : (text) => text;
+    this.theme = theme;
+  }
+
+  private paint(text: string): string {
+    return (this.theme.fg as (color: string, text: string) => string)(
+      "accent", text);
   }
 
   render(width: number): string[] {
