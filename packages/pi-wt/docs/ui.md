@@ -8,7 +8,7 @@ Every feature can be switched off in a JSON settings file, and everything that d
 
 | Feature | What you get |
 | --- | --- |
-| Status bar | A footer with model, thinking level, context usage bar, session cost, git branch (with a dirty marker) and active tool count. Statuses set by other extensions stay visible on the right. |
+| Status bar | A footer with model name, color-coded thinking level (cold to warm: off/minimal/low/medium/high/xhigh/max), context usage bar, session cost, git branch (with a dirty marker) and active tool count. Statuses set by other extensions stay visible on the right. |
 | Compact tool cards | Each built-in tool call is one flat row: status icon, tool name, target, result summary and duration. Expand it to wrap the full command and see the output. |
 | Diffs | `edit` and `write` show a colored diff with a separate line-number gutter. `write` snapshots the previous file so overwrites show only what changed. |
 | Turn separator | A short line after each agent run: turn number, time, duration, tool count, tokens and cost. |

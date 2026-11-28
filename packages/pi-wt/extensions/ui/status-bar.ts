@@ -9,6 +9,19 @@ interface SessionStats {
   dirty: boolean;
 }
 
+// Thinking level colors run cold to warm: off/minimal/low/medium/high/xhigh/max.
+function thinkingTone(level: string | undefined): { color: "dim" | "cyan" | "success" | "warning" | "syntaxString" | "error"; bold: boolean } {
+  switch (level) {
+    case "minimal": return { color: "cyan", bold: false };
+    case "low": return { color: "success", bold: false };
+    case "medium": return { color: "warning", bold: false };
+    case "high": return { color: "syntaxString", bold: false };
+    case "xhigh": return { color: "error", bold: false };
+    case "max": return { color: "error", bold: true };
+    default: return { color: "dim", bold: false };
+  }
+}
+
 function formatCost(cost: number): string {
   return `$${cost.toFixed(cost < 10 ? 2 : 1)}`;
 }
@@ -61,9 +74,13 @@ export function registerStatusBar(pi: ExtensionAPI): { isEnabled(): boolean } {
           const sep = theme.fg("dim", " │ ");
           const segments: string[] = [];
 
-          const model = ctx.model?.id ?? "no-model";
+          const model = ctx.model;
+          const modelName = model?.name ?? model?.id ?? "no-model";
+          const level = pi.getThinkingLevel();
+          const tone = thinkingTone(level);
+          const thinkText = tone.bold ? theme.bold(theme.fg(tone.color, `think:${level}`)) : theme.fg(tone.color, `think:${level}`);
           segments.push(
-            `${theme.fg("accent", "◆")} ${theme.fg("accent", model)}${theme.fg("dim", ` · think:${pi.getThinkingLevel()}`)}`,
+            `${theme.fg("accent", "◆")} ${theme.fg("accent", modelName)}${theme.fg("dim", " · ")}${thinkText}`,
           );
 
           let usage: ReturnType<ExtensionContext["getContextUsage"]>;
