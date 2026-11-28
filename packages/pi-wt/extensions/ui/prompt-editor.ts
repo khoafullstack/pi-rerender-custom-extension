@@ -28,6 +28,8 @@ class WtEditor extends CustomEditor {
   ) {
     super(tui, theme, kb);
     this.paint = paint;
+    // Let Pi embed its working status into our top border (isEmbeddedStatus check).
+    this.embedWorkingStatus = true;
   }
 
   render(width: number): string[] {
