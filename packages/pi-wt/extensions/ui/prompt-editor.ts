@@ -22,7 +22,7 @@ class WtEditor extends CustomEditor {
 
   constructor(tui: ConstructorParameters<typeof CustomEditor>[0], theme: ConstructorParameters<typeof CustomEditor>[1], kb: ConstructorParameters<typeof CustomEditor>[2]) {
     super(tui, theme, kb);
-    this.paint = paint;
+    const borderColor = (theme as { borderColor?: Paint }).borderColor;
     this.paint = typeof borderColor === "function" ? borderColor : (text) => text;
   }
 
