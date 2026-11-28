@@ -30,7 +30,7 @@ export function loadSettings(cwd: string, home = homedir()): { settings: WtSetti
       if (!record(data)) throw new Error("expected a JSON object");
       for (const [key, value] of Object.entries(data)) {
         if (!Object.hasOwn(DEFAULT_SETTINGS, key)) {
-          if (key === "btw" || key === "advisor" || key === "plan" || key === "turnSeparator") continue; // Legacy keys are ignored.
+          if (key === "btw" || key === "advisor" || key === "plan" || key === "turnSeparator" || key === "web-tools") continue; // Other packages' sections are ignored.
           errors.push(`${path}: unknown key "${key}"`);
         } else if (typeof value !== "boolean") errors.push(`${path}: "${key}" must be true or false`);
         else settings[key as keyof WtSettings] = value;
