@@ -15,19 +15,19 @@ function isPlainBorder(line: string): boolean {
   return plain.length > 0 && /^─+$/.test(plain);
 }
 
-type Theme = ConstructorParameters<typeof CustomEditor>[1];
+type Paint = (text: string) => string;
 
 class WtEditor extends CustomEditor {
-  private readonly theme: Theme;
+  private readonly paint: Paint;
 
-  constructor(tui: ConstructorParameters<typeof CustomEditor>[0], theme: ConstructorParameters<typeof CustomEditor>[1], kb: ConstructorParameters<typeof CustomEditor>[2]) {
+  constructor(
+    tui: ConstructorParameters<typeof CustomEditor>[0],
+    theme: ConstructorParameters<typeof CustomEditor>[1],
+    kb: ConstructorParameters<typeof CustomEditor>[2],
+    paint: Paint,
+  ) {
     super(tui, theme, kb);
-    this.theme = theme;
-  }
-
-  private paint(text: string): string {
-    return (this.theme.fg as (color: string, text: string) => string)(
-      "accent", text);
+    this.paint = paint;
   }
 
   render(width: number): string[] {
@@ -63,7 +63,8 @@ export function registerPromptEditor(pi: ExtensionAPI): { isEnabled(): boolean }
     if (ctx.mode !== "tui") return;
     ctx.ui.setEditorComponent((tui, theme, kb) => {
       requestRender = () => tui.requestRender();
-      return new WtEditor(tui, theme, kb);
+      const paint: Paint = (text) => theme.fg("accent", text);
+      return new WtEditor(tui, theme, kb, paint);
     });
     ctx.ui.setWidget(
       WIDGET_KEY,
