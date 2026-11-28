@@ -62,7 +62,6 @@ On first run the global file is created with UI defaults. Legacy `btw`/`advisor`
   "statusBar": true,
   "toolCards": true,
   "diffPreview": true,
-  "turnSeparator": true,
   "editor": true,
   "todos": true,
   "ask": true,
@@ -76,7 +75,6 @@ On first run the global file is created with UI defaults. Legacy `btw`/`advisor`
 | `statusBar` | Custom footer. |
 | `toolCards` | Compact tool cards. |
 | `diffPreview` | Diff preview on collapsed `edit` and `write` cards. Expanding still shows the diff. |
-| `turnSeparator` | Separator line after each agent run. |
 | `editor` | Prompt editor label and hint line. |
 | `todos` | Plan panel. |
 | `ask` | The `wt-ui-ask` tool. When `false` it is removed from the active tools. |

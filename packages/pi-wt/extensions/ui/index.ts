@@ -5,14 +5,12 @@ import { globalSettingsPath, loadSettings, projectSettingsPath } from "./setting
 import { registerStatusBar } from "./status-bar.ts";
 import { registerTodoPanel } from "./todo-panel.ts";
 import { registerToolCards } from "./tool-cards.ts";
-import { registerTurnSeparator } from "./turn-separator.ts";
 import { registerUserMessage } from "./user-message.ts";
 import { registerWelcome } from "./welcome.ts";
 
 export function registerUi(pi: ExtensionAPI) {
   const statusBar = registerStatusBar(pi);
   const toolCards = registerToolCards(pi);
-  const turnSeparator = registerTurnSeparator(pi);
   const promptEditor = registerPromptEditor(pi);
   const todoPanel = registerTodoPanel(pi);
   const askUser = registerAskUser(pi);
@@ -36,7 +34,6 @@ export function registerUi(pi: ExtensionAPI) {
           `status bar: ${flag(statusBar.isEnabled())}`,
           `tool cards: ${flag(toolCards.isCardsEnabled())}`,
           `diff preview: ${flag(toolCards.isDiffEnabled())}`,
-          `turn separator: ${flag(turnSeparator.isEnabled())}`,
           `editor: ${flag(promptEditor.isEnabled())}`,
           `todos: ${flag(todoPanel.isEnabled())}`,
           `ask: ${flag(askUser.isEnabled())}`,

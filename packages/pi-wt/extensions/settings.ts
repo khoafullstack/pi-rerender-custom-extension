@@ -8,11 +8,11 @@ import { withFileMutationQueue, type ExtensionContext } from "@earendil-works/pi
 export type ConfigContext = Pick<ExtensionContext, "cwd" | "isProjectTrusted">;
 
 export interface WtSettings {
-  statusBar: boolean; toolCards: boolean; diffPreview: boolean; turnSeparator: boolean;
+  statusBar: boolean; toolCards: boolean; diffPreview: boolean;
   editor: boolean; todos: boolean; ask: boolean; welcome: boolean; userMessage: boolean;
 }
 export const DEFAULT_SETTINGS: WtSettings = {
-  statusBar: true, toolCards: true, diffPreview: true, turnSeparator: true,
+  statusBar: true, toolCards: true, diffPreview: true,
   editor: true, todos: true, ask: true, welcome: true, userMessage: true,
 };
 const FILE_NAME = "pi-wt-settings.json";

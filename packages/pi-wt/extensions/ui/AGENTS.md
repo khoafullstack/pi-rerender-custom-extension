@@ -11,7 +11,6 @@ extensions/ui/
    ├─ status-bar.ts      # footer
    ├─ tool-cards.ts      # compact tool renderer and diff preview
    ├─ write-diff.ts      # snapshot and line diff for the write tool
-   ├─ turn-separator.ts  # per-run separator entry and its renderer
    ├─ welcome.ts         # startup header
    ├─ prompt-editor.ts   # editor subclass and hint widget
    ├─ user-message.ts    # markdown transformer for user messages
@@ -30,7 +29,6 @@ Each module exports one `registerX(pi)` function that returns a small handle (fo
 | `status-bar.ts` | `ctx.ui.setFooter`, `footerData` | Reads `footerData.getExtensionStatuses()` and renders other extensions' statuses at the right end. Without that, replacing the footer would hide them. |
 | `tool-cards.ts` | `pi.registerToolRenderer`, `tool_call` | `renderShell: "self"` removes the boxed background. The set of carded tools is the built-ins plus `wt-ui-todo`, `wt-ui-ask`, Pi's `codemode`, the MCP resource tools and, by prefix, every `mcp__<server>__<tool>` tool (registered at runtime, so `isCardTool()` matches names instead of the static set). Codemode is the only card that renders partial results (nested call snapshots in `details.calls`, header text via `state.live`); it reads Pi-internal `details` defensively and strips the `Script completed|failed` header block with a regex. Everything else goes through `next()`. |
 | `write-diff.ts` | `tool_call` | Captures the old file content before `write` runs, keyed by tool call id. Diffs are line based with 2 lines of context. CRLF and LF are treated as equal. |
-| `turn-separator.ts` | `agent_end`, `pi.appendEntry`, `pi.registerEntryRenderer` | One entry per agent run, not per model turn. The entry is stored in the session but never sent to the model. |
 | `welcome.ts` | `ctx.ui.setHeader` | Block-letter logo (`mdLink` color, blue in the bundled themes), two white lines and a session line. Reads `pi.getSessionName()` at render time and redraws on `session_info_changed`. |
 | `prompt-editor.ts` | `ctx.ui.setEditorComponent`, `ctx.ui.setWidget` | `WtEditor` extends `CustomEditor`. Only a plain `─` top border is replaced, so borders that carry scroll indicators stay intact. The hint is a `belowEditor` widget. |
 | `user-message.ts` | `pi.registerMarkdownTransformer` | Display only. Lines that start Markdown blocks are left alone. |
