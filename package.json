@@ -4,7 +4,7 @@
   "packageManager": "pnpm@12.10.1",
   "keywords": ["pi-package"],
   "pi": {
-    "extensions": ["./packages/pi-wt/extensions/index.ts"],
+    "extensions": ["./packages/pi-wt/extensions/index.ts", "./packages/pi-wt-web-tools/extensions/index.ts"],
     "themes": ["./packages/pi-wt/themes"]
   },
   "peerDependencies": {
