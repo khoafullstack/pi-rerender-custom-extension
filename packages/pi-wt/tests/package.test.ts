@@ -36,14 +36,17 @@ test("root and package manifests declare one entry point and all bundled themes 
   const root = JSON.parse(await readFile(rootUrl, "utf8"));
   const pkg = JSON.parse(await readFile(packageUrl, "utf8"));
   assert.equal(pkg.name, "pi-wt");
-  assert.deepEqual(root.pi.extensions, ["./packages/pi-wt/extensions/index.ts"]);
+  assert.deepEqual(root.pi.extensions, [
+    "./packages/pi-wt/extensions/index.ts",
+    "./packages/pi-wt-web-tools/extensions/index.ts",
+  ]);
   assert.deepEqual(pkg.pi.extensions, ["./extensions/index.ts"]);
   assert.deepEqual(root.pi.themes, ["./packages/pi-wt/themes"]);
   assert.deepEqual(pkg.pi.themes, ["./themes"]);
   assert.ok(pkg.keywords.includes("pi-package"));
   assert.equal(pkg.dependencies, undefined);
   for (const range of Object.values(pkg.peerDependencies)) assert.equal(range, "*");
-  await access(new URL(root.pi.extensions[0], rootUrl));
+  for (const entry of root.pi.extensions) await access(new URL(entry, rootUrl));
   await access(new URL(pkg.pi.extensions[0], packageUrl));
   for (const name of ["wt-catppuccin-mocha", "wt-tokyo-night", "wt-gruvbox-dark", "wt-nord"]) {
     const theme = JSON.parse(await readFile(new URL(`../themes/${name}.json`, import.meta.url), "utf8"));
