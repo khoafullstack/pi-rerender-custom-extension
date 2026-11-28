@@ -94,7 +94,7 @@ async function fileItems(pi: ExtensionAPI, cwd: string, query: string): Promise<
 /** Centered single-choice overlay. Resolves with the picked value or undefined on cancel.
  * `onBackspaceEmpty` fires when the user hits backspace with an empty filter, so the
  * caller can also remove the trigger character left in the editor. */
-function pickCentered(ctx: ExtensionContext, title: string, items: PickerItem[],
+function pickCentered(ctx: ExtensionContext, title: string, trigger: "/" | "@", items: PickerItem[],
   onBackspaceEmpty?: () => void): Promise<string | undefined> {
   return ctx.ui.custom<string | undefined>((tui, _theme, _keys, done) => {
     const list = new SelectList(
@@ -150,7 +150,8 @@ function pickCentered(ctx: ExtensionContext, title: string, items: PickerItem[],
           return;
         }
         if (data.length === 1 || data === "\x7f" || data === "\b") {
-          list.setFilter(query);
+          // Pi's list matches from the start, so include the trigger in the filter.
+          list.setFilter(`${trigger}/${query}`);
         }
         tui.requestRender();
       },
@@ -210,7 +211,7 @@ export function installCenteredPicker(
           base?.();
           return;
         }
-        const picked = await pickCentered(ctx, token.trigger === "/" ? "Commands" : "Files", items, () => {
+        const picked = await pickCentered(ctx, token.trigger === "/" ? "Commands" : "Files", token.trigger, items, () => {
           // Backspace on an empty filter: also remove the trigger left in the editor.
           const text = editor.getText();
           if (token.trigger === "/") editor.setText(text.replace(/(?:^|\n)\/$/, (m) => m[0] === "\n" ? "\n" : ""));
