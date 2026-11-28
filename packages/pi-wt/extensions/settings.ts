@@ -10,12 +10,10 @@ export type ConfigContext = Pick<ExtensionContext, "cwd" | "isProjectTrusted">;
 export interface WtSettings {
   statusBar: boolean; toolCards: boolean; diffPreview: boolean;
   editor: boolean; todos: boolean; ask: boolean; welcome: boolean; userMessage: boolean;
-  centeredPicker: boolean;
 }
 export const DEFAULT_SETTINGS: WtSettings = {
   statusBar: true, toolCards: true, diffPreview: true,
   editor: true, todos: true, ask: true, welcome: true, userMessage: true,
-  centeredPicker: false,
 };
 const FILE_NAME = "pi-wt-settings.json";
 export function globalSettingsPath(home = homedir()): string { return join(home, ".pi", "agent", FILE_NAME); }

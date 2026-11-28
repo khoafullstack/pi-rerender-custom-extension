@@ -1,7 +1,6 @@
 import { CustomEditor } from "@earendil-works/pi-coding-agent";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import { installCenteredPicker } from "./centered-picker.ts";
 import { loadSettings } from "./settings.ts";
 
 const WIDGET_KEY = "wt-ui-editor-hint";
@@ -81,7 +80,6 @@ export function registerPromptEditor(pi: ExtensionAPI): { isEnabled(): boolean }
       // Theme, so fg() is unavailable here. Accent is a fixed ANSI color instead.
       const paint: Paint = (text) => `\x1b[36m${text}\x1b[39m`;
       const editor = new WtEditor(tui, theme, kb, paint);
-      try { installCenteredPicker(pi, editor, ctx); } catch { /* older hosts */ }
       return editor;
     });
     ctx.ui.setWidget(
