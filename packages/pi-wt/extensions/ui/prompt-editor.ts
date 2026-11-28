@@ -35,12 +35,23 @@ class WtEditor extends CustomEditor {
     // Render the base at the inner width: its lines already fit between the box walls,
     // so wrapping adds no truncation ellipsis of its own.
     const lines = super.render(inner);
-    // Base shape is [top rule, ...content, bottom rule]. Only plain rules are replaced.
-    // Borders that carry scroll indicators stay untouched.
-    if (lines.length === 0 || !isPlainBorder(lines[0]!) || width < LABEL.length + 6) return super.render(width);
+    // Base shape is [top rule, ...content, bottom rule]. The top rule may carry the
+    // working status (e.g. "── {Working} ──") or a scroll indicator; plain rules are
+    // replaced, others pass through untouched.
+    if (lines.length === 0 || width < LABEL.length + 6) return super.render(width);
+    const baseTop = lines[0]!;
+    const plain = isPlainBorder(baseTop);
+    // Working status lives inside the base top border. Keep it after our label so it
+    // stays visible inside the box. Strip ANSI, leading filler and spacing to find it.
+    const stripped = baseTop.replace(ANSI, "");
+    const status = plain ? "" : stripped.replace(/^[─\s]+/, "").replace(/[─\s]+$/, "");
+    const statusText = status ? ` ${status} ` : "";
     const title = `\x1b[1m${this.paint(LABEL)}\x1b[22m`;
-    const ruleLen = Math.max(0, inner - 1 - visibleWidth(LABEL));
-    const top = this.paint("╭─") + title + this.paint("─".repeat(ruleLen) + "╮");
+    const fillerLen = Math.max(0, inner - 1 - visibleWidth(LABEL) - visibleWidth(statusText));
+    const sideLen = statusText ? Math.min(2, fillerLen) : 0;
+    const top = this.paint("╭─") + title
+      + (statusText ? this.paint("─".repeat(sideLen)) + this.paint(statusText) : "")
+      + this.paint("─".repeat(Math.max(0, fillerLen - sideLen)) + "╮");
     const bottom = this.paint(`╰${"─".repeat(Math.max(0, inner))}╯`);
     // Drop the base bottom rule; the box draws its own. Any other trailing rule is content.
     const content = lines.slice(1);
